@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weather Drop — ウェザー・ドロップ</title>
+<style>
+:root {
+  --acc: #6b9be0;
+  --panel: rgba(14, 19, 32, 0.72);
+  --panel-line: rgba(255, 255, 255, 0.09);
+  --ink: #e8edf5;
+  --ink-dim: #93a0b4;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #0b1020;
+  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+#sky {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+}
+.app {
+  position: relative; z-index: 1;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 14px 14px calc(16px + env(safe-area-inset-bottom));
+}
+
+/* ---------- ヘッダー ---------- */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.title {
+  font-size: 20px; font-weight: 800;
+  letter-spacing: 0.22em;
+  margin: 0;
+}
+.title small {
+  display: block;
+  font-size: 10px; font-weight: 600;
+  letter-spacing: 0.42em;
+  color: var(--acc);
+  margin-top: 2px;
+}
+#wx-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+#wx-chip .wx-ic { font-size: 15px; }
+#wx-chip em {
+  font-style: normal; font-size: 10px;
+  color: var(--acc);
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+/* ---------- レイアウト ---------- */
+main {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  align-items: flex-start;
+}
+.board-wrap {
+  position: relative;
+  background: rgba(6, 9, 18, 0.62);
+  border: 1px solid var(--panel-line);
+  border-radius: 16px;
+  padding: 8px;
+  box-shadow: 0 12px 44px rgba(0, 0, 0, 0.45), inset 0 0 44px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+}
+#board {
+  display: block;
+  max-height: 66vh;
+  max-width: min(88vw, 336px);
+  width: auto; height: auto;
+  border-radius: 9px;
+}
+aside {
+  width: 216px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  border-radius: 14px;
+  padding: 11px 13px;
+  backdrop-filter: blur(8px);
+}
+.card h2 {
+  margin: 0 0 7px;
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.3em;
+  color: var(--ink-dim);
+}
+#next { display: block; margin: 0 auto; }
+
+/* ---------- ステータス ---------- */
+.stats { display: grid; gap: 7px; }
+.stats .row {
+  display: flex; justify-content: space-between; align-items: baseline;
+}
+.stats .row span { font-size: 10px; letter-spacing: 0.24em; color: var(--ink-dim); }
+.stats .row b {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  color: var(--acc);
+  font-weight: 800;
+}
+
+/* ---------- 天気カード ---------- */
+.wx-main { display: flex; align-items: center; gap: 10px; }
+.wx-big { font-size: 30px; line-height: 1; }
+.wx-area { font-size: 12px; font-weight: 700; }
+.wx-area em {
+  font-style: normal; font-size: 9px; font-weight: 600;
+  color: var(--acc); margin-left: 5px;
+}
+.wx-text { font-size: 11px; color: var(--ink-dim); margin-top: 2px; }
+.wx-stats {
+  display: flex; gap: 12px;
+  margin: 9px 0 3px;
+  font-size: 11px; color: var(--ink-dim);
+}
+.wx-stats b { color: var(--ink); font-size: 13px; }
+.wx-gimmicks {
+  list-style: none;
+  margin: 7px 0 0; padding: 8px 0 0;
+  border-top: 1px dashed var(--panel-line);
+  display: grid; gap: 6px;
+}
+.wx-gimmicks li {
+  font-size: 11px; line-height: 1.5;
+  display: flex; gap: 7px;
+}
+.wx-gimmicks li i { font-style: normal; flex: 0 0 auto; }
+.demo-row {
+  margin-top: 9px;
+  display: flex; align-items: center; gap: 7px;
+  font-size: 10px; color: var(--ink-dim);
+}
+.demo-row select {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  padding: 5px 7px;
+  font-size: 11px;
+}
+.help { font-size: 10.5px; line-height: 1.75; color: var(--ink-dim); margin: 0; }
+.help b { color: var(--ink); font-weight: 600; }
+
+/* ---------- オーバーレイ ---------- */
+#overlay {
+  position: absolute; inset: 8px;
+  border-radius: 10px;
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px;
+  text-align: center;
+  background: rgba(5, 8, 16, 0.78);
+  backdrop-filter: blur(4px);
+  padding: 18px;
+}
+#overlay.show { display: flex; }
+.ov-title {
+  font-size: 25px; font-weight: 800;
+  letter-spacing: 0.24em;
+  background: linear-gradient(120deg, var(--ink), var(--acc));
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.ov-title.small { font-size: 19px; }
+.ov-sub { font-size: 12px; color: var(--ink-dim); line-height: 1.7; max-width: 260px; }
+.ov-hint { font-size: 10.5px; color: var(--ink-dim); line-height: 1.9; }
+.ov-score { font-size: 12px; letter-spacing: .14em; color: var(--ink-dim); }
+.ov-score b { font-size: 22px; color: var(--acc); margin-left: 6px; }
+.ov-score span { display: block; margin-top: 4px; font-size: 10px; }
+
+.btn {
+  font: inherit;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  padding: 9px 18px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+.btn.primary {
+  background: color-mix(in srgb, var(--acc) 26%, rgba(255,255,255,0.04));
+  border-color: color-mix(in srgb, var(--acc) 55%, transparent);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible, select:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+/* ---------- トースト ---------- */
+#toast {
+  position: absolute;
+  top: 13%; left: 50%;
+  transform: translateX(-50%) translateY(-6px) scale(.94);
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid color-mix(in srgb, var(--acc) 50%, transparent);
+  color: var(--ink);
+  font-size: 13px; font-weight: 700;
+  border-radius: 999px;
+  padding: 8px 16px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+  z-index: 5;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+
+/* ---------- タッチ操作 ---------- */
+.touch-controls {
+  display: none;
+  margin-top: 14px;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tc-group { display: flex; gap: 9px; }
+.tc {
+  width: 56px; height: 56px;
+  border-radius: 16px;
+  font-size: 21px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.tc:active { background: color-mix(in srgb, var(--acc) 30%, var(--panel)); }
+.tc.wide { width: 74px; font-size: 17px; }
+@media (hover: none), (max-width: 720px) {
+  .touch-controls { display: flex; }
+}
+
+/* ---------- モバイルレイアウト ---------- */
+@media (max-width: 720px) {
+  main { flex-direction: column; align-items: center; }
+  #board { max-height: 54vh; }
+  aside {
+    width: 100%; max-width: 352px;
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    align-items: stretch;
+  }
+  .card.next-card { grid-column: 1; }
+  .card.stats-card { grid-column: 2; }
+  .card.wx-card { grid-column: 1 / -1; }
+  .card.help-card { display: none; }
+  #next { height: 132px; width: auto; }
+  .title { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #toast { transition: none; }
+}
+
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="app">
+  <header>
+    <h1 class="title">WEATHER DROP<small>ウェザー・ドロップ</small></h1>
+    <div id="wx-chip"><span class="wx-ic">⛅</span><span>観測中…</span><em>—</em></div>
+  </header>
+  <main>
+    <div class="board-wrap">
+      <canvas id="board" width="320" height="640" aria-label="ゲーム盤面"></canvas>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="overlay" class="show"></div>
+    </div>
+    <aside>
+      <div class="card next-card"><h2>NEXT</h2><canvas id="next" width="110" height="198" aria-label="次のミノ"></canvas></div>
+      <div class="card stats-card stats">
+        <div class="row"><span>SCORE</span><b id="score">0</b></div>
+        <div class="row"><span>LEVEL</span><b id="level">1</b></div>
+        <div class="row"><span>LINES</span><b id="lines">0</b></div>
+      </div>
+      <div class="card wx-card">
+        <h2>今日の空</h2>
+        <div id="wx-card-body"></div>
+        <label class="demo-row">デモ天候
+          <select id="demo-select">
+            <option value="live" selected>実況(気象庁)</option>
+            <option value="sunny32">晴れ・32℃</option>
+            <option value="heat41">猛暑・41℃</option>
+            <option value="rain90">雨・降水90%</option>
+            <option value="snow3">大雪</option>
+            <option value="cloudy">くもり</option>
+          </select>
+        </label>
+      </div>
+      <div class="card help-card">
+        <h2>操作</h2>
+        <p class="help"><b>← →</b> 移動 / <b>↑・X</b> 右回転 / <b>Z</b> 左回転<br><b>↓</b> ソフトドロップ / <b>Space</b> ハードドロップ<br><b>P</b> 一時停止 / <b>R</b> リスタート</p>
+      </div>
+    </aside>
+  </main>
+  <div class="touch-controls" aria-label="タッチ操作">
+    <div class="tc-group">
+      <button class="tc" data-key="left" aria-label="左へ移動">◀</button>
+      <button class="tc" data-key="soft" aria-label="ソフトドロップ">▼</button>
+      <button class="tc" data-key="right" aria-label="右へ移動">▶</button>
+    </div>
+    <div class="tc-group">
+      <button class="tc" data-key="ccw" aria-label="左回転">⟲</button>
+      <button class="tc" data-key="cw" aria-label="右回転">⟳</button>
+      <button class="tc wide" data-key="hard" aria-label="ハードドロップ">DROP</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ================================================================
+   Weather Drop — コアロジック(純関数群)
+   DOM に依存しないため、Node.js での単体テストが可能。
+   ================================================================ */
+const WD = (() => {
+  const W = 10, H = 20;
+
+  // 標準テトロミノ定義(相対セル座標 / 回転ピボット)
+  const TETROMINOES = {
+    I: { cells: [[0,1],[1,1],[2,1],[3,1]], pivot: [1.5,1.5] },
+    O: { cells: [[1,0],[2,0],[1,1],[2,1]], pivot: null },
+    T: { cells: [[0,1],[1,1],[2,1],[1,0]], pivot: [1,1] },
+    S: { cells: [[1,0],[2,0],[0,1],[1,1]], pivot: [1,1] },
+    Z: { cells: [[0,0],[1,0],[1,1],[2,1]], pivot: [1,1] },
+    J: { cells: [[0,0],[0,1],[1,1],[2,1]], pivot: [1,1] },
+    L: { cells: [[2,0],[0,1],[1,1],[2,1]], pivot: [1,1] },
+  };
+
+  // 壁蹴りオフセット(簡易SRS:横→上方向の順に試す。下方向への蹴りは行わない)
+  const KICKS = [[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[-1,-1],[1,-1],[0,-2]];
+
+  function emptyBoard() {
+    return Array.from({ length: H }, () => Array(W).fill(null));
+  }
+
+  // 衝突判定:盤面外(左右・下)と既存ブロック。y<0(画面上部の隠し領域)は許容
+  function collides(board, cells, ox, oy) {
+    for (const [cx, cy] of cells) {
+      const x = cx + ox, y = cy + oy;
+      if (x < 0 || x >= W || y >= H) return true;
+      if (y >= 0 && board[y][x]) return true;
+    }
+    return false;
+  }
+
+  // ピボット中心の90度回転(スクリーン座標系: y下向き, dir=1でCW)
+  function rotateCells(cells, pivot, dir) {
+    const [px, py] = pivot;
+    return cells.map(([x, y]) => {
+      const dx = x - px, dy = y - py;
+      const nx = dir === 1 ? px - dy : px + dy;
+      const ny = dir === 1 ? py + dx : py - dx;
+      return [Math.round(nx), Math.round(ny)];
+    });
+  }
+
+  // 壁蹴り込み回転。成功したら {cells,x,y} を返し、全キック失敗なら null
+  function tryRotate(board, piece, dir) {
+    if (!piece.pivot) return null; // O ミノ・単セルアイテムは回転しない
+    const rot = rotateCells(piece.cells, piece.pivot, dir);
+    for (const [kx, ky] of KICKS) {
+      if (!collides(board, rot, piece.x + kx, piece.y + ky)) {
+        return { cells: rot, x: piece.x + kx, y: piece.y + ky };
+      }
+    }
+    return null;
+  }
+
+  // ハードドロップ/ゴースト用:落下可能な最終 y を返す
+  function dropY(board, piece) {
+    let y = piece.y;
+    while (!collides(board, piece.cells, piece.x, y + 1)) y++;
+    return y;
+  }
+
+  /* ---- 連鎖用の重力:連結ブロック群(コンポーネント)単位で落下 ----
+     セル単位の完全圧縮ではなく、繋がった塊ごとに「どこかが支えられて
+     いれば止まる」スティッキー重力。これにより覆われた穴が保存され、
+     消去後の落下で新たな行が揃う「連鎖」が正しく成立する。 */
+  function findComponents(board) {
+    const comps = [];
+    const seen = Array.from({ length: H }, () => Array(W).fill(false));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!board[y][x] || seen[y][x]) continue;
+      const cells = [];
+      const q = [[x, y]];
+      seen[y][x] = true;
+      while (q.length) {
+        const [cx, cy] = q.pop();
+        cells.push([cx, cy]);
+        for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+          if (board[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; q.push([nx, ny]); }
+        }
+      }
+      comps.push(cells);
+    }
+    return comps;
+  }
+
+  // 1パス:落下可能な各コンポーネントを1マスだけ下げる(アニメ用)
+  function applyGravityStep(board) {
+    const comps = findComponents(board);
+    let moved = false;
+    // 下にある塊から処理(積み重ね順を安定させる)
+    comps.sort((a, b) => Math.max(...b.map(c => c[1])) - Math.max(...a.map(c => c[1])));
+    for (const cells of comps) {
+      const set = new Set(cells.map(c => c[0] + ',' + c[1]));
+      let can = true;
+      for (const [x, y] of cells) {
+        const ny = y + 1;
+        if (ny >= H) { can = false; break; }
+        if (board[ny][x] && !set.has(x + ',' + ny)) { can = false; break; }
+      }
+      if (can) {
+        cells.sort((a, b) => b[1] - a[1]); // 下のセルから移動
+        for (const [x, y] of cells) { board[y + 1][x] = board[y][x]; board[y][x] = null; }
+        moved = true;
+      }
+    }
+    return moved;
+  }
+
+  // 安定するまで落下(同期版)
+  function applyGravity(board) {
+    let movedAny = false, guard = 0;
+    while (guard++ <= H * W) {
+      if (!applyGravityStep(board)) break;
+      movedAny = true;
+    }
+    return movedAny;
+  }
+
+  function findFullRows(board) {
+    const rows = [];
+    for (let y = 0; y < H; y++) if (board[y].every(c => c)) rows.push(y);
+    return rows;
+  }
+
+  // 通常のライン消去(上の行をそのまま下へシフト:クラシック挙動)
+  function clearRowsShift(board, rows) {
+    const set = new Set(rows);
+    const kept = [];
+    for (let y = 0; y < H; y++) if (!set.has(y)) kept.push(board[y]);
+    while (kept.length < H) kept.unshift(Array(W).fill(null));
+    for (let y = 0; y < H; y++) board[y] = kept[y];
+  }
+
+  // 行を空にする(シフトはしない。連鎖処理は cascade 側で行う)
+  function eraseRows(board, rows) {
+    for (const y of rows) board[y] = Array(W).fill(null);
+  }
+
+  /* 連鎖処理(同期版・テスト用):
+     セル重力 → 揃った行を消去 → 再びセル重力 … を収束まで繰り返す。
+     戻り値は各連鎖ステップで消えた行番号の配列の配列。 */
+  function cascadeChain(board) {
+    const steps = [];
+    let guard = 0;
+    while (guard++ < 100) {
+      applyGravity(board);
+      const full = findFullRows(board);
+      if (!full.length) break;
+      steps.push(full.slice());
+      eraseRows(board, full);
+    }
+    return steps;
+  }
+
+  // ウォッシュ対象行の抽選:ブロックが存在する行から重複なく n 行選ぶ
+  function pickWashRows(board, n, rng = Math.random) {
+    const occupied = [];
+    for (let y = 0; y < H; y++) if (board[y].some(c => c)) occupied.push(y);
+    for (let i = occupied.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [occupied[i], occupied[j]] = [occupied[j], occupied[i]];
+    }
+    return occupied.slice(0, n).sort((a, b) => a - b);
+  }
+
+  /* スノー・チャンク生成:ランダムウォークで 5〜8 マスの連結ポリオミノを作る。
+     バウンディングボックスは 4x4 以内に制限(盤面外にはみ出さない保証)。 */
+  function genSnowChunk(size, rng = Math.random) {
+    size = Math.max(5, Math.min(8, Math.round(size)));
+    const MAXDIM = 4;
+    const key = c => c[0] + ',' + c[1];
+    let cells = [[0, 0]];
+    let guard = 0;
+    while (guard++ < 800) {
+      cells = [[0, 0]];
+      const set = new Set([key([0, 0])]);
+      let tries = 0;
+      while (cells.length < size && tries++ < 300) {
+        const base = cells[Math.floor(rng() * cells.length)];
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        const [dx, dy] = dirs[Math.floor(rng() * 4)];
+        const c = [base[0] + dx, base[1] + dy];
+        if (set.has(key(c))) continue;
+        const xs = cells.map(p => p[0]).concat([c[0]]);
+        const ys = cells.map(p => p[1]).concat([c[1]]);
+        if (Math.max(...xs) - Math.min(...xs) >= MAXDIM) continue;
+        if (Math.max(...ys) - Math.min(...ys) >= MAXDIM) continue;
+        cells.push(c); set.add(key(c));
+      }
+      if (cells.length === size) break;
+    }
+    // 正規化(左上原点へ)
+    const minX = Math.min(...cells.map(p => p[0]));
+    const minY = Math.min(...cells.map(p => p[1]));
+    cells = cells.map(([x, y]) => [x - minX, y - minY]);
+    const w = Math.max(...cells.map(p => p[0])) + 1;
+    const h = Math.max(...cells.map(p => p[1])) + 1;
+    // 整数ピボット(回転後も必ず整数座標になり、セルの重複が起きない)
+    return { cells, w, h, pivot: [Math.floor((w - 1) / 2), Math.floor((h - 1) / 2)] };
+  }
+
+  // ---- 太陽アイテム効果 ----
+  function clearAround(board, centers, radius) {
+    let cleared = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!board[y][x]) continue;
+      for (const [cx, cy] of centers) {
+        if (Math.abs(x - cx) <= radius && Math.abs(y - cy) <= radius) {
+          board[y][x] = null; cleared++; break;
+        }
+      }
+    }
+    return cleared;
+  }
+
+  function clearBottomRows(board, n) {
+    let cleared = 0;
+    for (let y = H - n; y < H; y++) for (let x = 0; x < W; x++) {
+      if (board[y][x]) cleared++;
+      board[y][x] = null;
+    }
+    return cleared;
+  }
+
+  function clearAll(board) {
+    let cleared = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (board[y][x]) cleared++;
+      board[y][x] = null;
+    }
+    return cleared;
+  }
+
+  function countBlocks(board) {
+    let n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (board[y][x]) n++;
+    return n;
+  }
+
+  return {
+    W, H, TETROMINOES, KICKS,
+    emptyBoard, collides, rotateCells, tryRotate, dropY,
+    findComponents, applyGravityStep, applyGravity, findFullRows, clearRowsShift, eraseRows,
+    cascadeChain, pickWashRows, genSnowChunk,
+    clearAround, clearBottomRows, clearAll, countBlocks,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = WD;
+
+'use strict';
+/* ================================================================
+   Weather Drop — 気象データ処理(純関数群)
+   JMA 予報 JSON の解析と、ゲームギミックへの変換。
+   ================================================================ */
+
+// 取得失敗時のモック気象データ(体験を止めないためのフォールバック)
+const MOCK_WEATHER = Object.freeze({
+  source: 'mock',
+  area: 'モック地点',
+  text: 'くもり 時々 雨',
+  code: '302',
+  category: 'rain',   // sunny / cloudy / rain / snow
+  tempMax: 29,
+  pop: 60,
+});
+
+// JMA 天気コード → カテゴリ(先頭桁: 1=晴, 2=曇, 3=雨, 4=雪)
+function codeToCategory(code) {
+  const d = String(code || '').charAt(0);
+  if (d === '1') return 'sunny';
+  if (d === '2') return 'cloudy';
+  if (d === '3') return 'rain';
+  if (d === '4') return 'snow';
+  return 'cloudy';
+}
+
+/* JMA 予報 JSON(bosai/forecast/data/forecast/{area}.json)を解析。
+   構造が想定と違う・値が欠けている場合は throw し、呼び出し側で
+   モックへフォールバックする。降水量/積雪量の生データは取れないため、
+   降水確率と天気コード・天気文言で代替スケーリングする。 */
+function parseJmaForecast(data) {
+  if (!Array.isArray(data) || !data[0] || !Array.isArray(data[0].timeSeries)) {
+    throw new Error('JMA レスポンス構造が不正です');
+  }
+  const ts = data[0].timeSeries;
+  const wSeries = ts.find(s => s.areas && s.areas[0] && s.areas[0].weatherCodes);
+  if (!wSeries) throw new Error('weatherCodes が見つかりません');
+  const wArea = wSeries.areas[0];
+  const code = String(wArea.weatherCodes[0]);
+  const text = (wArea.weathers && wArea.weathers[0]) ? String(wArea.weathers[0]).replace(/\s+/g, ' ') : '';
+  const area = (wArea.area && wArea.area.name) ? wArea.area.name : '取得地点';
+
+  // 降水確率:直近スロットの最大値を採用
+  let pop = 0;
+  const popSeries = ts.find(s => s.areas && s.areas[0] && s.areas[0].pops);
+  if (popSeries) {
+    const nums = popSeries.areas[0].pops.map(Number).filter(n => Number.isFinite(n));
+    if (nums.length) pop = Math.max(...nums);
+  }
+
+  // 予想最高気温:短期予報 temps の最大値 → 無ければ週間予報 tempsMax
+  let tempMax = null;
+  const tSeries = ts.find(s => s.areas && s.areas[0] && s.areas[0].temps);
+  if (tSeries) {
+    const nums = tSeries.areas[0].temps.map(Number).filter(n => Number.isFinite(n));
+    if (nums.length) tempMax = Math.max(...nums);
+  }
+  if (tempMax === null && data[1] && Array.isArray(data[1].timeSeries)) {
+    const weekly = data[1].timeSeries.find(s => s.areas && s.areas[0] && s.areas[0].tempsMax);
+    if (weekly) {
+      const nums = weekly.areas[0].tempsMax.map(Number).filter(n => Number.isFinite(n));
+      if (nums.length) tempMax = nums[0];
+    }
+  }
+  if (tempMax === null) tempMax = 20; // 最終防衛ライン
+
+  let category = codeToCategory(code);
+  if (/雪/.test(text) && category !== 'snow') category = 'snow'; // 「雨か雪」等の保険
+
+  return { source: 'jma', area, text, code, category, tempMax, pop };
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/* 気象データ → ゲームギミック(出現率・効果量)への変換 */
+function deriveGimmicks(wx) {
+  const g = {
+    palette: wx.category,
+    sunTier: 0, sunProb: 0, sunLabel: '',
+    rainProb: 0, washRows: 0,
+    snowProb: 0, snowPower: 0, snowSize: [5, 6],
+  };
+
+  // 太陽アイテム:予想最高気温でティア決定
+  const t = wx.tempMax;
+  if (t >= 40) { g.sunTier = 4; g.sunLabel = '着地で全ブロック消去(緊急回避)'; }
+  else if (t >= 35) { g.sunTier = 3; g.sunLabel = '着地で最下段3行を焼却'; }
+  else if (t >= 30) { g.sunTier = 2; g.sunLabel = '着地で周囲2マスを消去'; }
+  else if (t >= 25) { g.sunTier = 1; g.sunLabel = '着地で周囲1マスを消去'; }
+  if (g.sunTier > 0) g.sunProb = 0.045 + g.sunTier * 0.02;
+
+  // 雨(ウォッシュ):降水確率でスケール(20%刻みで 1〜5 行)
+  if (wx.pop >= 20 || wx.category === 'rain') {
+    const pop = Math.max(wx.pop, wx.category === 'rain' ? 30 : 0);
+    g.rainProb = 0.03 + (pop / 100) * 0.13;
+    g.washRows = clamp(Math.ceil(pop / 20), 1, 5);
+  }
+
+  // 雪(スノー・チャンク):強さで塊サイズが変化
+  if (wx.category === 'snow') {
+    let p = 1;
+    if (wx.pop >= 40) p = 2;
+    if (wx.pop >= 70 || /大雪|吹雪/.test(wx.text || '')) p = 3;
+    g.snowPower = p;
+    g.snowProb = 0.15 + p * 0.06;
+    g.snowSize = p === 1 ? [5, 6] : p === 2 ? [6, 7] : [7, 8];
+  }
+  return g;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { MOCK_WEATHER, codeToCategory, parseJmaForecast, deriveGimmicks };
+}
+
+'use strict';
+/* ================================================================
+   Weather Drop — ゲーム本体(DOM 層)
+   ================================================================ */
+if (typeof document !== 'undefined') (function () {
+  const { W, H } = WD;
+  const CELL = 32;
+  const now = () => performance.now();
+  const delay = ms => new Promise(r => setTimeout(r, ms));
+  const $ = s => document.querySelector(s);
+  const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- 天候パレット ---------- */
+  const PALETTES = {
+    sunny:  { hue: 28,  hueJ: 12, sat: [72, 95], lig: [55, 68], sky: ['#48290e', '#101423'], acc: '#ffb03a', icon: '☀️', label: '晴れ' },
+    cloudy: { hue: 220, hueJ: 18, sat: [7, 16],  lig: [56, 68], sky: ['#333b4a', '#0f131b'], acc: '#aab6c6', icon: '☁️', label: 'くもり' },
+    rain:   { hue: 222, hueJ: 12, sat: [46, 68], lig: [40, 54], sky: ['#17253f', '#090e1a'], acc: '#6b9be0', icon: '🌧️', label: '雨' },
+    snow:   { hue: 196, hueJ: 10, sat: [55, 82], lig: [70, 84], sky: ['#28394b', '#0c131c'], acc: '#9adcf0', icon: '❄️', label: '雪' },
+  };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function pieceColor(cat) {
+    const p = PALETTES[cat] || PALETTES.cloudy;
+    return {
+      h: Math.round(p.hue + rnd(-p.hueJ, p.hueJ)),
+      s: Math.round(rnd(p.sat[0], p.sat[1])),
+      l: Math.round(rnd(p.lig[0], p.lig[1])),
+    };
+  }
+
+  /* ---------- 気象データ取得 ---------- */
+  const JMA_AREA = '110000'; // 予報エリアコード(表示名はレスポンスから取得)
+  async function fetchJmaWeather() {
+    const url = `https://www.jma.go.jp/bosai/forecast/data/forecast/${JMA_AREA}.json`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return parseJmaForecast(await res.json());
+    } finally { clearTimeout(timer); }
+  }
+  async function getWeather() {
+    try {
+      return await fetchJmaWeather();
+    } catch (err) {
+      // 耐障害性:CORS・オフライン等で失敗してもゲームは止めない
+      console.error('[WeatherDrop] JMA API の取得に失敗。モック気象データにフォールバックします:', err);
+      return { ...MOCK_WEATHER };
+    }
+  }
+  const DEMOS = {
+    sunny32: { source: 'demo', area: 'デモ', text: '晴れ',            code: '100', category: 'sunny',  tempMax: 32, pop: 10 },
+    heat41:  { source: 'demo', area: 'デモ', text: '猛暑 快晴',       code: '100', category: 'sunny',  tempMax: 41, pop: 0 },
+    rain90:  { source: 'demo', area: 'デモ', text: '雨 非常に激しく', code: '300', category: 'rain',   tempMax: 26, pop: 90 },
+    snow3:   { source: 'demo', area: 'デモ', text: '大雪',            code: '400', category: 'snow',   tempMax: 1,  pop: 80 },
+    cloudy:  { source: 'demo', area: 'デモ', text: 'くもり',          code: '200', category: 'cloudy', tempMax: 22, pop: 10 },
+  };
+
+  /* ---------- 状態 ---------- */
+  let board = WD.emptyBoard();
+  let piece = null, queue = [], bag = [];
+  let score = 0, lines = 0, level = 1, best = 0;
+  let state = 'boot'; // boot | ready | playing | fx | paused | over
+  let weather = null, gim = null;
+  let softHeld = false, acc = 0, last = now();
+  let gen = 0; // リスタート世代(進行中の非同期演出を無効化するためのガード)
+  let hudDirty = true;
+  const flashes = [], rings = [];
+
+  /* ---------- DOM ---------- */
+  const boardCv = $('#board'), bctx = boardCv.getContext('2d');
+  const nextCv = $('#next'), nctx = nextCv.getContext('2d');
+  const skyCv = $('#sky'), sctx = skyCv.getContext('2d');
+  boardCv.width = W * CELL; boardCv.height = H * CELL;
+  const toastEl = $('#toast');
+  const overlayEl = $('#overlay');
+
+  /* ---------- ピース生成 ---------- */
+  function refillBag() {
+    bag = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+  }
+  function rollType() {
+    const r = Math.random(); let a = 0;
+    if (gim.sunProb  && r < (a += gim.sunProb))  return 'sun';
+    if (gim.rainProb && r < (a += gim.rainProb)) return 'rain';
+    if (gim.snowProb && r < (a += gim.snowProb)) return 'snow';
+    return 'n';
+  }
+  function makePiece() {
+    const type = rollType();
+    if (type === 'sun')  return { type, cells: [[0, 0]], pivot: null, x: 4, y: 0, col: { h: 42, s: 100, l: 62 }, k: 'n' };
+    if (type === 'rain') return { type, cells: [[0, 0]], pivot: null, x: 4, y: 0, col: { h: 205, s: 92, l: 60 }, k: 'n' };
+    if (type === 'snow') {
+      const [lo, hi] = gim.snowSize;
+      const g = WD.genSnowChunk(lo + Math.floor(Math.random() * (hi - lo + 1)));
+      return { type, cells: g.cells, pivot: g.pivot, w: g.w, h: g.h,
+               x: Math.max(0, Math.floor((W - g.w) / 2)), y: 1 - g.h, col: pieceColor('snow'), k: 's' };
+    }
+    if (!bag.length) refillBag();
+    const key = bag.pop(), def = WD.TETROMINOES[key];
+    return { type: 'n', key, cells: def.cells.map(c => c.slice()),
+             pivot: def.pivot ? def.pivot.slice() : null, x: 3, y: -1,
+             col: pieceColor(gim.palette), k: 'n' };
+  }
+  function spawnNext() {
+    piece = queue.shift();
+    queue.push(makePiece());
+    drawNext();
+    if (WD.collides(board, piece.cells, piece.x, piece.y)) { gameOver(); return; }
+    if (piece.type === 'snow') toast(`❄ スノー・チャンク接近!(${piece.cells.length}マス)`);
+  }
+
+  /* ---------- 操作 ---------- */
+  function move(dx) {
+    if (state !== 'playing' || !piece) return;
+    if (!WD.collides(board, piece.cells, piece.x + dx, piece.y)) piece.x += dx;
+  }
+  function rotate(dir) {
+    if (state !== 'playing' || !piece) return;
+    const r = WD.tryRotate(board, piece, dir);
+    if (r) { piece.cells = r.cells; piece.x = r.x; piece.y = r.y; }
+  }
+  function stepDown(bySoft) {
+    if (!WD.collides(board, piece.cells, piece.x, piece.y + 1)) {
+      piece.y++;
+      if (bySoft) { score += 1; hudDirty = true; }
+      return false;
+    }
+    lockPiece();
+    return true;
+  }
+  function hardDrop() {
+    if (state !== 'playing' || !piece) return;
+    const y = WD.dropY(board, piece);
+    score += (y - piece.y) * 2; hudDirty = true;
+    piece.y = y;
+    lockPiece();
+  }
+
+  /* ---------- ロック&効果 ---------- */
+  function merge() {
+    for (const [cx, cy] of piece.cells) {
+      const x = piece.x + cx, y = piece.y + cy;
+      if (y < 0) return false; // 天井を超えてロック → ゲームオーバー
+      board[y][x] = { h: piece.col.h, s: piece.col.s, l: piece.col.l, k: piece.k };
+    }
+    return true;
+  }
+  async function lockPiece() {
+    if (state !== 'playing') return;
+    state = 'fx';
+    const g = gen;
+    try {
+      if (piece.type === 'sun') await sunEffect(g);
+      else if (piece.type === 'rain') await rainEffect(g);
+      else {
+        if (!merge()) return gameOver();
+        const full = WD.findFullRows(board);
+        if (full.length) {
+          if (full.length === 4) toast('⚡ テトリス!');
+          await flashRows(full, '#ffffff');
+          if (g !== gen) return;
+          WD.clearRowsShift(board, full);
+          addLines(full.length);
+          score += [0, 100, 300, 500, 800][full.length] * level;
+          hudDirty = true;
+        }
+      }
+      if (g !== gen) return;           // 演出中にリスタートされた
+      if (state !== 'fx') return;      // 効果中にゲームオーバー
+      spawnNext();
+      if (state === 'fx') { state = 'playing'; acc = 0; }
+    } catch (e) {
+      console.error('[WeatherDrop] 効果処理エラー:', e);
+      if (g === gen && state === 'fx') state = 'playing';
+    }
+  }
+
+  async function sunEffect(g) {
+    const cx = piece.x, cy = piece.y;
+    if (cy < 0) return gameOver();
+    const tier = Math.max(1, gim.sunTier || 1);
+    rings.push({ x: cx, y: cy, r1: tier >= 3 ? 14 : tier + 1.6, rgb: '255,196,90', t0: now(), dur: 560 });
+    let cleared = 0;
+    if (tier >= 4) {
+      toast(`☀ ${weather.tempMax}℃の灼熱!全ブロック消去`);
+      await flashCells(occupiedCells(), '#ffe9b0');
+      if (g !== gen) return;
+      cleared = WD.clearAll(board);
+    } else if (tier === 3) {
+      toast('☀ 猛暑バースト!最下段3行を焼却');
+      await flashRows([H - 3, H - 2, H - 1], '#ffd27a');
+      if (g !== gen) return;
+      cleared = WD.clearBottomRows(board, 3);
+    } else {
+      toast(`☀ サンバースト!周囲${tier}マスを消去`);
+      await flashCells(occupiedAround(cx, cy, tier), '#ffd27a');
+      if (g !== gen) return;
+      cleared = WD.clearAround(board, [[cx, cy]], tier);
+    }
+    score += cleared * 12 * level; hudDirty = true;
+    await cascadeAnimated(g);
+  }
+
+  async function rainEffect(g) {
+    if (piece.y < 0) return gameOver();
+    const rows = WD.pickWashRows(board, gim.washRows || 1);
+    if (!rows.length) { toast('💧 洗い流すブロックがない…'); await delay(160); return; }
+    toast(`🌊 ウォッシュ!${rows.length}行を洗い流す`);
+    await flashRows(rows, '#7ec8ff');
+    if (g !== gen) return;
+    WD.eraseRows(board, rows);
+    addLines(rows.length);
+    score += rows.length * 80 * level; hudDirty = true;
+    await cascadeAnimated(g);
+  }
+
+  /* 重力落下(1マスずつアニメ)→ 揃った行を消去 → 連鎖 */
+  async function cascadeAnimated(g) {
+    let chain = 0, guard = 0;
+    while (guard++ < 200) {
+      while (WD.applyGravityStep(board)) {
+        await delay(REDUCED ? 0 : 45);
+        if (g !== gen) return;
+      }
+      const full = WD.findFullRows(board);
+      if (!full.length) break;
+      chain++;
+      if (chain > 1) toast(`⚡ ${chain}連鎖!`);
+      await flashRows(full, chain > 1 ? '#ffe27a' : '#bfe9ff');
+      if (g !== gen) return;
+      WD.eraseRows(board, full);
+      addLines(full.length);
+      score += Math.round(full.length * 100 * level * (1 + 0.5 * (chain - 1)));
+      hudDirty = true;
+    }
+  }
+
+  function occupiedCells() {
+    const out = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (board[y][x]) out.push([x, y]);
+    return out;
+  }
+  function occupiedAround(cx, cy, r) {
+    return occupiedCells().filter(([x, y]) => Math.abs(x - cx) <= r && Math.abs(y - cy) <= r);
+  }
+  function flashCells(cells, color) {
+    flashes.push({ cells, color, t0: now(), dur: 230 });
+    return delay(REDUCED ? 60 : 240);
+  }
+  function flashRows(rows, color) {
+    const cells = [];
+    for (const y of rows) for (let x = 0; x < W; x++) cells.push([x, y]);
+    return flashCells(cells, color);
+  }
+
+  /* ---------- 進行 ---------- */
+  function addLines(n) {
+    lines += n;
+    const nl = 1 + Math.floor(lines / 10);
+    if (nl > level) { level = nl; toast(`⬆ レベル ${level}`); }
+    hudDirty = true;
+  }
+  const dropInterval = () => Math.max(90, Math.round(820 * Math.pow(0.88, level - 1)));
+
+  function start() {
+    gen++;
+    board = WD.emptyBoard();
+    score = 0; lines = 0; level = 1; acc = 0;
+    flashes.length = 0; rings.length = 0;
+    refillBag();
+    queue = [makePiece(), makePiece(), makePiece()];
+    hudDirty = true;
+    hideOverlay();
+    state = 'playing';
+    spawnNext();
+  }
+  function gameOver() {
+    state = 'over';
+    best = Math.max(best, score);
+    hudDirty = true;
+    showOverlay('over');
+  }
+  function togglePause() {
+    if (state === 'playing') { state = 'paused'; showOverlay('paused'); }
+    else if (state === 'paused') { state = 'playing'; acc = 0; hideOverlay(); }
+  }
+
+  /* ---------- オーバーレイ / トースト ---------- */
+  function showOverlay(kind) {
+    let html = '';
+    if (kind === 'boot') {
+      html = `<div class="ov-title">WEATHER DROP</div><div class="ov-sub">気象データを観測中…</div>`;
+    } else if (kind === 'ready') {
+      html = `<div class="ov-title">WEATHER DROP</div>
+        <div class="ov-sub">${weatherSummaryHtml()}</div>
+        <button class="btn primary" data-act="start">▶ プレイ開始</button>
+        <div class="ov-hint">←→ 移動 / ↑・X 右回転 / Z 左回転<br>↓ ソフトドロップ / Space ハードドロップ / P 一時停止</div>`;
+    } else if (kind === 'paused') {
+      html = `<div class="ov-title small">一時停止中</div>
+        <button class="btn primary" data-act="resume">▶ 再開</button>`;
+    } else if (kind === 'over') {
+      html = `<div class="ov-title small">GAME OVER</div>
+        <div class="ov-score">SCORE <b>${score.toLocaleString()}</b>${best > 0 ? `<span>BEST ${best.toLocaleString()}</span>` : ''}</div>
+        <button class="btn primary" data-act="start">↻ もう一度</button>`;
+    }
+    overlayEl.innerHTML = html;
+    overlayEl.classList.add('show');
+  }
+  function hideOverlay() { overlayEl.classList.remove('show'); overlayEl.innerHTML = ''; }
+  overlayEl.addEventListener('click', e => {
+    const act = e.target.dataset && e.target.dataset.act;
+    if (act === 'start') start();
+    if (act === 'resume') togglePause();
+  });
+
+  let toastTimer = 0;
+  function toast(msg) {
+    if (!msg) return;
+    toastEl.textContent = msg;
+    toastEl.classList.remove('show');
+    void toastEl.offsetWidth; // アニメ再トリガー
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1500);
+  }
+
+  /* ---------- 天候の適用と表示 ---------- */
+  function srcBadge(w) {
+    return w.source === 'jma' ? '気象庁 実況' : w.source === 'demo' ? 'デモ' : 'モック(取得失敗)';
+  }
+  function weatherSummaryHtml() {
+    const p = PALETTES[weather.category];
+    return `${p.icon} ${weather.area}:${weather.text} ・ 最高${weather.tempMax}℃ ・ 降水${weather.pop}%`;
+  }
+  function setWeather(w) {
+    weather = w;
+    gim = deriveGimmicks(w);
+    const p = PALETTES[w.category] || PALETTES.cloudy;
+    document.documentElement.style.setProperty('--acc', p.acc);
+    // ヘッダーチップ
+    $('#wx-chip').innerHTML =
+      `<span class="wx-ic">${p.icon}</span><span>${w.area} ・ ${w.text}</span><em>${srcBadge(w)}</em>`;
+    // 天気カード
+    const rows = [];
+    if (gim.sunTier > 0) rows.push(`<li><i>☀</i>太陽ミノ(最高${w.tempMax}℃):${gim.sunLabel}</li>`);
+    if (gim.rainProb > 0) rows.push(`<li><i>💧</i>雨ミノ(降水${w.pop}%):最大${gim.washRows}行を洗い流し、落下で連鎖</li>`);
+    if (gim.snowProb > 0) rows.push(`<li><i>❄</i>スノー・チャンク:${gim.snowSize[0]}〜${gim.snowSize[1]}マスの巨大ミノが混入</li>`);
+    if (!rows.length) rows.push('<li><i>🕊</i>特殊ミノなし — 穏やかな空。じっくり積もう</li>');
+    $('#wx-card-body').innerHTML =
+      `<div class="wx-main"><span class="wx-big">${p.icon}</span>
+        <div><div class="wx-area">${w.area} <em>${srcBadge(w)}</em></div>
+        <div class="wx-text">${w.text}</div></div></div>
+       <div class="wx-stats"><span>最高 <b>${w.tempMax}℃</b></span><span>降水 <b>${w.pop}%</b></span></div>
+       <ul class="wx-gimmicks">${rows.join('')}</ul>`;
+    initSky();
+  }
+
+  /* ---------- 描画:盤面 ---------- */
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function cellFill(c, x, y) {
+    const v = (((x * 7 + y * 13) % 3) - 1) * 3; // 同系色の明度ゆらぎ
+    return `hsl(${c.h} ${c.s}% ${Math.max(10, Math.min(90, c.l + v))}%)`;
+  }
+  function drawCell(ctx, px, py, s, c, x, y, ghost) {
+    if (ghost) {
+      ctx.strokeStyle = `hsla(${c.h} ${c.s}% ${c.l}% / .55)`;
+      ctx.lineWidth = 2;
+      roundRect(ctx, px + 2, py + 2, s - 4, s - 4, 5);
+      ctx.stroke();
+      return;
+    }
+    ctx.fillStyle = cellFill(c, x, y);
+    roundRect(ctx, px + 1, py + 1, s - 2, s - 2, 5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.16)';
+    roundRect(ctx, px + 2.5, py + 2.5, s - 5, (s - 5) * 0.34, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.30)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, px + 1.5, py + 1.5, s - 3, s - 3, 5);
+    ctx.stroke();
+    if (c.k === 's') { // 雪塊の結晶模様
+      const mx = px + s / 2, my = py + s / 2, r = s * 0.17;
+      ctx.strokeStyle = 'rgba(255,255,255,.8)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(mx - r, my); ctx.lineTo(mx + r, my);
+      ctx.moveTo(mx, my - r); ctx.lineTo(mx, my + r);
+      ctx.moveTo(mx - r * .7, my - r * .7); ctx.lineTo(mx + r * .7, my + r * .7);
+      ctx.moveTo(mx - r * .7, my + r * .7); ctx.lineTo(mx + r * .7, my - r * .7);
+      ctx.stroke();
+    }
+  }
+  function drawSunIcon(ctx, px, py, s) {
+    const cx = px + s / 2, cy = py + s / 2, r = s * 0.26;
+    const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r * 2.1);
+    g.addColorStop(0, '#fff4c5'); g.addColorStop(.5, '#ffc84d'); g.addColorStop(1, 'rgba(255,150,40,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 2.1, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffbf47'; ctx.lineWidth = 2;
+    const spin = REDUCED ? 0 : now() / 1200;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + spin;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r * 1.25, cy + Math.sin(a) * r * 1.25);
+      ctx.lineTo(cx + Math.cos(a) * r * 1.75, cy + Math.sin(a) * r * 1.75);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffd23e';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.arc(cx - r * .3, cy - r * .3, r * .32, 0, 7); ctx.fill();
+  }
+  function drawDropIcon(ctx, px, py, s) {
+    const cx = px + s / 2, cy = py + s / 2;
+    const r = s * 0.26;
+    ctx.save();
+    const g = ctx.createLinearGradient(cx, cy - r * 1.6, cx, cy + r);
+    g.addColorStop(0, '#bfe6ff'); g.addColorStop(1, '#2f7fe0');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 1.55);
+    ctx.bezierCurveTo(cx + r * 1.25, cy - r * .2, cx + r, cy + r * .9, cx, cy + r * .95);
+    ctx.bezierCurveTo(cx - r, cy + r * .9, cx - r * 1.25, cy - r * .2, cx, cy - r * 1.55);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    ctx.beginPath(); ctx.arc(cx - r * .3, cy + r * .1, r * .26, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  function drawPieceCell(ctx, type, px, py, s, col, gx, gy, k, ghost) {
+    if (type === 'sun') return ghost ? drawCell(ctx, px, py, s, col, gx, gy, true) : drawSunIcon(ctx, px, py, s);
+    if (type === 'rain') return ghost ? drawCell(ctx, px, py, s, col, gx, gy, true) : drawDropIcon(ctx, px, py, s);
+    drawCell(ctx, px, py, s, { ...col, k }, gx, gy, ghost);
+  }
+
+  function drawBoard() {
+    const ctx = bctx;
+    ctx.clearRect(0, 0, boardCv.width, boardCv.height);
+    // グリッド
+    ctx.strokeStyle = 'rgba(255,255,255,.05)';
+    ctx.lineWidth = 1;
+    for (let x = 1; x < W; x++) { ctx.beginPath(); ctx.moveTo(x * CELL + .5, 0); ctx.lineTo(x * CELL + .5, H * CELL); ctx.stroke(); }
+    for (let y = 1; y < H; y++) { ctx.beginPath(); ctx.moveTo(0, y * CELL + .5); ctx.lineTo(W * CELL, y * CELL + .5); ctx.stroke(); }
+    // 設置済みブロック
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = board[y][x];
+      if (c) drawCell(ctx, x * CELL, y * CELL, CELL, c, x, y, false);
+    }
+    // ゴースト+落下中ピース
+    if (piece && (state === 'playing' || state === 'paused')) {
+      const gy = WD.dropY(board, piece);
+      if (gy !== piece.y) {
+        for (const [cx, cy] of piece.cells) {
+          const x = piece.x + cx, y = gy + cy;
+          if (y >= 0) drawPieceCell(ctx, piece.type, x * CELL, y * CELL, CELL, piece.col, x, y, piece.k, true);
+        }
+      }
+      for (const [cx, cy] of piece.cells) {
+        const x = piece.x + cx, y = piece.y + cy;
+        if (y >= 0) drawPieceCell(ctx, piece.type, x * CELL, y * CELL, CELL, piece.col, x, y, piece.k, false);
+      }
+    }
+    // フラッシュ
+    const t = now();
+    for (let i = flashes.length - 1; i >= 0; i--) {
+      const f = flashes[i];
+      const p = (t - f.t0) / f.dur;
+      if (p >= 1) { flashes.splice(i, 1); continue; }
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.fillStyle = f.color;
+      for (const [x, y] of f.cells) roundRect(ctx, x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2, 5), ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // 太陽リング
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      const p = (t - r.t0) / r.dur;
+      if (p >= 1) { rings.splice(i, 1); continue; }
+      ctx.strokeStyle = `rgba(${r.rgb},${(1 - p) * 0.9})`;
+      ctx.lineWidth = 4 * (1 - p) + 1;
+      ctx.beginPath();
+      ctx.arc((r.x + .5) * CELL, (r.y + .5) * CELL, r.r1 * CELL * p + 4, 0, 7);
+      ctx.stroke();
+    }
+  }
+
+  /* ---------- 描画:NEXT ---------- */
+  function drawNext() {
+    const s = 15, slotH = 66;
+    nextCv.width = 110; nextCv.height = slotH * 3;
+    nctx.clearRect(0, 0, nextCv.width, nextCv.height);
+    queue.slice(0, 3).forEach((p, i) => {
+      const xs = p.cells.map(c => c[0]), ys = p.cells.map(c => c[1]);
+      const w = Math.max(...xs) - Math.min(...xs) + 1;
+      const h = Math.max(...ys) - Math.min(...ys) + 1;
+      const ox = (nextCv.width - w * s) / 2 - Math.min(...xs) * s;
+      const oy = i * slotH + (slotH - h * s) / 2 - Math.min(...ys) * s;
+      for (const [cx, cy] of p.cells) {
+        drawPieceCell(nctx, p.type, ox + cx * s, oy + cy * s, s, p.col, cx, cy, p.k, false);
+      }
+      if (i < 2) {
+        nctx.strokeStyle = 'rgba(255,255,255,.08)';
+        nctx.beginPath();
+        nctx.moveTo(10, (i + 1) * slotH + .5); nctx.lineTo(nextCv.width - 10, (i + 1) * slotH + .5);
+        nctx.stroke();
+      }
+    });
+  }
+
+  /* ---------- 描画:空(環境演出) ---------- */
+  let particles = [];
+  function resizeSky() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    skyCv.width = innerWidth * dpr; skyCv.height = innerHeight * dpr;
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function initSky() {
+    particles = [];
+    if (!weather) return;
+    const cat = weather.category, n = REDUCED ? 0 :
+      cat === 'rain' ? 110 : cat === 'snow' ? 80 : cat === 'sunny' ? 26 : 8;
+    for (let i = 0; i < n; i++) {
+      particles.push({
+        x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+        v: rnd(.5, 1), r: Math.random() * 6.28, sz: rnd(.6, 1.6),
+      });
+    }
+  }
+  function updateSky(dt) {
+    const p = PALETTES[(weather && weather.category) || 'cloudy'];
+    const g = sctx.createLinearGradient(0, 0, 0, innerHeight);
+    g.addColorStop(0, p.sky[0]); g.addColorStop(1, p.sky[1]);
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, innerWidth, innerHeight);
+    if (!weather || REDUCED) return;
+    const cat = weather.category, t = now();
+    if (cat === 'sunny') {
+      const grd = sctx.createRadialGradient(innerWidth * .78, 70, 10, innerWidth * .78, 70, 260);
+      grd.addColorStop(0, 'rgba(255,200,90,.5)'); grd.addColorStop(1, 'rgba(255,180,60,0)');
+      sctx.fillStyle = grd; sctx.fillRect(0, 0, innerWidth, innerHeight);
+      sctx.fillStyle = 'rgba(255,214,130,.5)';
+      for (const q of particles) {
+        q.y -= q.v * dt * .02; q.x += Math.sin(t / 1600 + q.r) * .15;
+        if (q.y < -5) { q.y = innerHeight + 5; q.x = Math.random() * innerWidth; }
+        sctx.beginPath(); sctx.arc(q.x, q.y, q.sz, 0, 7); sctx.fill();
+      }
+    } else if (cat === 'rain') {
+      sctx.strokeStyle = 'rgba(140,180,240,.34)'; sctx.lineWidth = 1;
+      for (const q of particles) {
+        q.y += q.v * dt * .55; q.x -= q.v * dt * .1;
+        if (q.y > innerHeight + 14) { q.y = -14; q.x = Math.random() * (innerWidth + 60); }
+        sctx.beginPath(); sctx.moveTo(q.x, q.y); sctx.lineTo(q.x + 2.4, q.y + 12 * q.sz); sctx.stroke();
+      }
+    } else if (cat === 'snow') {
+      sctx.fillStyle = 'rgba(235,248,255,.75)';
+      for (const q of particles) {
+        q.y += q.v * dt * .05; q.x += Math.sin(t / 900 + q.r) * .35;
+        if (q.y > innerHeight + 4) { q.y = -4; q.x = Math.random() * innerWidth; }
+        sctx.beginPath(); sctx.arc(q.x, q.y, q.sz * 1.5, 0, 7); sctx.fill();
+      }
+    } else { // cloudy: ゆっくり流れる霞
+      sctx.fillStyle = 'rgba(200,210,225,.05)';
+      for (const q of particles) {
+        q.x += q.v * dt * .012;
+        if (q.x > innerWidth + 160) q.x = -160;
+        sctx.beginPath();
+        sctx.ellipse(q.x, q.y * .6, 130 * q.sz, 32 * q.sz, 0, 0, 7);
+        sctx.fill();
+      }
+    }
+  }
+
+  /* ---------- HUD ---------- */
+  function updateHud() {
+    if (!hudDirty) return;
+    hudDirty = false;
+    $('#score').textContent = score.toLocaleString();
+    $('#level').textContent = level;
+    $('#lines').textContent = lines;
+  }
+
+  /* ---------- メインループ ---------- */
+  function frame(t) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(60, t - last); last = t;
+    updateSky(dt);
+    if (state === 'playing' && piece) {
+      acc += dt;
+      const iv = softHeld ? Math.min(45, dropInterval()) : dropInterval();
+      while (acc >= iv) {
+        acc -= iv;
+        if (stepDown(softHeld)) break;
+      }
+    }
+    drawBoard();
+    updateHud();
+  }
+
+  /* ---------- 入力:キーボード ---------- */
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === ' ' || k === 'ArrowDown' || k === 'ArrowUp' || k === 'ArrowLeft' || k === 'ArrowRight') e.preventDefault();
+    if (k === 'Enter' && (state === 'ready' || state === 'over')) return start();
+    if (k === 'p' || k === 'P') return togglePause();
+    if (k === 'r' || k === 'R') { if (state !== 'boot') return start(); }
+    if (state !== 'playing') return;
+    if (k === 'ArrowLeft') move(-1);
+    else if (k === 'ArrowRight') move(1);
+    else if (k === 'ArrowUp' || k === 'x' || k === 'X') rotate(1);
+    else if (k === 'z' || k === 'Z') rotate(-1);
+    else if (k === 'ArrowDown') { softHeld = true; }
+    else if (k === ' ') hardDrop();
+  });
+  addEventListener('keyup', e => { if (e.key === 'ArrowDown') softHeld = false; });
+  addEventListener('blur', () => { softHeld = false; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'playing') togglePause();
+  });
+
+  /* ---------- 入力:タッチボタン ---------- */
+  const repeaters = new Map();
+  function press(act) {
+    if (act === 'pause') return togglePause();
+    if (state === 'ready' || state === 'over') { if (act === 'hard') return; }
+    if (act === 'left') move(-1);
+    else if (act === 'right') move(1);
+    else if (act === 'cw') rotate(1);
+    else if (act === 'ccw') rotate(-1);
+    else if (act === 'soft') { softHeld = true; stepDownSafe(); }
+    else if (act === 'hard') hardDrop();
+  }
+  function stepDownSafe() { if (state === 'playing' && piece) stepDown(true); }
+  function release(act) { if (act === 'soft') softHeld = false; }
+  document.querySelectorAll('[data-key]').forEach(btn => {
+    const act = btn.dataset.key;
+    const down = e => {
+      e.preventDefault();
+      press(act);
+      if (act === 'left' || act === 'right' || act === 'soft') {
+        clearInterval(repeaters.get(act));
+        const iv = setInterval(() => {
+          if (act === 'soft') stepDownSafe();
+          else press(act);
+        }, 105);
+        repeaters.set(act, iv);
+      }
+    };
+    const up = () => { clearInterval(repeaters.get(act)); repeaters.delete(act); release(act); };
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('pointerleave', up);
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+  });
+
+  /* ---------- デモ天候切替 ---------- */
+  $('#demo-select').addEventListener('change', async e => {
+    const v = e.target.value;
+    if (v === 'live') {
+      toast('🌐 気象データを再取得…');
+      setWeather(await getWeather());
+    } else {
+      setWeather({ ...DEMOS[v] });
+    }
+    toast(`${PALETTES[weather.category].icon} 天候を切替:${weather.text}`);
+    if (state === 'ready') showOverlay('ready');
+  });
+
+  /* ---------- 起動 ---------- */
+  addEventListener('resize', resizeSky);
+  resizeSky();
+  setWeather({ ...MOCK_WEATHER }); // 描画用の暫定値(直後に実データで上書き)
+  showOverlay('boot');
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
+  (async () => {
+    const w = await getWeather();
+    setWeather(w);
+    state = 'ready';
+    showOverlay('ready');
+  })();
+})();
+
+</script>
+</body>
+</html>
